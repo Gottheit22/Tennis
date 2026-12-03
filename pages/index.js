@@ -1087,7 +1087,8 @@ function GroupsTab({ groups, students, onAdd, onUpdate, onStartSeason, onDelete,
   );
 }
 
-function MonthOverview({ groups, students, attendance, year, monthIdx, onSelectGroup }) {
+function MonthOverview({ groups, students, attendance, year, monthIdx, renderSession }) {
+  const [openKey, setOpenKey] = useState(null);
   const sessions = [];
   groups.forEach((group) => {
     sessionDates(group, year, monthIdx).forEach((d) => {
@@ -1096,7 +1097,7 @@ function MonthOverview({ groups, students, attendance, year, monthIdx, onSelectG
       const effectiveIso = entry.moved_to || dateIso;
       const groupStudents = students.filter((s) => (s.group_ids || []).includes(group.id));
       const presentCount = groupStudents.filter((s) => entry.present[s.id]).length;
-      sessions.push({ dateIso: effectiveIso, group, cancelled: entry.cancelled, presentCount, total: groupStudents.length, moved: !!entry.moved_to });
+      sessions.push({ dateIso: effectiveIso, origIso: dateIso, group, cancelled: entry.cancelled, presentCount, total: groupStudents.length, moved: !!entry.moved_to });
     });
   });
   sessions.sort((a, b) => a.dateIso.localeCompare(b.dateIso));
@@ -1105,22 +1106,34 @@ function MonthOverview({ groups, students, attendance, year, monthIdx, onSelectG
 
   return (
     <div className="col" style={{ gap: 8 }}>
-      {sessions.map((s, idx) => (
-        <button key={idx} className="card row" style={{ width: "100%", cursor: "pointer", opacity: s.cancelled ? 0.55 : 1 }}
-          onClick={() => onSelectGroup(s.group.id)}>
-          <div style={{ textAlign: "left" }}>
-            <div style={{ fontWeight: 500 }}>
-              {new Date(s.dateIso + "T00:00:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}
-              {" · "}{s.group.name}
-              {s.moved && <span className="tag" style={{ marginLeft: 6 }}>verschoben</span>}
+      {sessions.map((s, idx) => {
+        const key = `${s.group.id}__${s.origIso}`;
+        const open = openKey === key;
+        if (open) {
+          return (
+            <div key={key}>
+              <button className="pill" style={{ marginBottom: 6 }} onClick={() => setOpenKey(null)}>▲ Schließen</button>
+              {renderSession(s.group, s.origIso, true)}
             </div>
-            <div className="tag">
-              {s.cancelled ? "Ausgefallen" : `${s.presentCount}/${s.total} anwesend markiert`}
+          );
+        }
+        return (
+          <button key={key} className="card row" style={{ width: "100%", cursor: "pointer", opacity: s.cancelled ? 0.55 : 1 }}
+            onClick={() => setOpenKey(key)}>
+            <div style={{ textAlign: "left" }}>
+              <div style={{ fontWeight: 500 }}>
+                {new Date(s.dateIso + "T00:00:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}
+                {" · "}{s.group.name}
+                {s.moved && <span className="tag" style={{ marginLeft: 6 }}>verschoben</span>}
+              </div>
+              <div className="tag">
+                {s.cancelled ? "Ausgefallen" : `${s.presentCount}/${s.total} anwesend markiert`}
+              </div>
             </div>
-          </div>
-          <span className="tag">Bearbeiten →</span>
-        </button>
-      ))}
+            <span className="tag">Bearbeiten ▼</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -1133,7 +1146,6 @@ function TrainingTab({ groups, students, attendance, showPast, setShowPast, grou
   const [addingGuestDate, setAddingGuestDate] = useState(null);
   const [guestStudentId, setGuestStudentId] = useState("");
   const [viewMode, setViewMode] = useState("group"); // "group" | "month"
-  const [fromMonth, setFromMonth] = useState(false); // aus der Monatsübersicht hierher gesprungen
 
   if (groups.length === 0) return <div className="empty">Lege zuerst eine Gruppe an (Tab „Gruppen").</div>;
 
@@ -1153,50 +1165,13 @@ function TrainingTab({ groups, students, attendance, showPast, setShowPast, grou
 
   const viewToggle = (
     <div className="gap2" style={{ marginBottom: 12 }}>
-      <button className={`pill ${viewMode === "group" ? "on" : ""}`} onClick={() => { setFromMonth(false); setViewMode("group"); }}>Nach Gruppe</button>
+      <button className={`pill ${viewMode === "group" ? "on" : ""}`} onClick={() => setViewMode("group")}>Nach Gruppe</button>
       <button className={`pill ${viewMode === "month" ? "on" : ""}`} onClick={() => setViewMode("month")}>Ganzer Monat</button>
     </div>
   );
 
-  if (viewMode === "month") {
-    return (
-      <div>
-        <div className="disp" style={{ fontSize: 18, marginBottom: 12 }}>Trainingserfassung</div>
-        {viewToggle}
-        {monthNav}
-        <MonthOverview
-          groups={groups} students={students} attendance={attendance} year={year} monthIdx={monthIdx}
-          onSelectGroup={(gid) => { setGroupId(gid); setFromMonth(true); setViewMode("group"); }}
-        />
-      </div>
-    );
-  }
-
-  const group = groups.find((g) => g.id === groupId) || groups[0];
-  const groupStudents = students.filter((s) => (s.group_ids || []).includes(group.id));
-  const dates = sessionDates(group, year, monthIdx);
-
-  return (
-    <div>
-      <div className="disp" style={{ fontSize: 18, marginBottom: 12 }}>Trainingserfassung</div>
-      {viewToggle}
-      {fromMonth && (
-        <button className="pill" style={{ marginBottom: 12 }} onClick={() => { setFromMonth(false); setViewMode("month"); }}>← Zurück zur Monatsübersicht</button>
-      )}
-      <select value={group.id} onChange={(e) => setGroupId(e.target.value)} style={{ marginBottom: 8 }}>
-        <GroupOptions groups={groups} />
-      </select>
-      <label className="row" style={{ cursor: "pointer", marginBottom: 12 }}>
-        <span className="tag" style={{ fontSize: 12, textTransform: "none", letterSpacing: 0 }}>Vergangene Saisons anzeigen (Korrekturen)</span>
-        <input type="checkbox" style={{ width: "auto" }} checked={!!showPast} onChange={(e) => setShowPast(e.target.checked)} />
-      </label>
-      {monthNav}
-      <div className="tag" style={{ marginBottom: 12 }}>
-        {group.one_off_date ? `Einmaliges Training, ${dateLabel(group.one_off_date)}` : `${WEEKDAYS[group.weekday]}, ${group.time} Uhr`} · {group.duration} Min (Standard) · {groupStudents.length} Schüler
-      </div>
-      {dates.length === 0 && <div className="empty">{group.one_off_date ? "Der Termin liegt nicht in diesem Monat — zum passenden Monat navigieren." : "Kein passender Wochentag in diesem Monat."}</div>}
-      {dates.map((d) => {
-        const dateIso = isoDate(d);
+  const renderSession = (group, dateIso, showName) => {
+    const groupStudents = students.filter((s) => (s.group_ids || []).includes(group.id));
         const entry = attendance[`${group.id}__${dateIso}`] || { cancelled: false, present: {}, moved_to: null, duration: null };
         const effectiveIso = entry.moved_to || dateIso;
         const effectiveLabel = new Date(effectiveIso + "T00:00:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
@@ -1204,10 +1179,10 @@ function TrainingTab({ groups, students, attendance, showPast, setShowPast, grou
         const isEditingDuration = editingDuration === dateIso;
         const effectiveDuration = entry.duration || group.duration;
         return (
-          <div key={dateIso} className="card" style={{ marginBottom: 8, opacity: entry.cancelled ? 0.55 : 1 }}>
+          <div key={`${group.id}__${dateIso}`} className="card" style={{ marginBottom: showName ? 0 : 8, opacity: entry.cancelled ? 0.55 : 1, ...(showName ? { borderColor: "var(--ball)" } : {}) }}>
             <div className="row" style={{ marginBottom: 8 }}>
               <div style={{ fontWeight: 500 }}>
-                {effectiveLabel}
+                {effectiveLabel}{showName ? ` · ${group.name}` : ""}
                 {entry.moved_to && <span className="tag" style={{ marginLeft: 6 }}>verschoben von {dateLabel(dateIso)}</span>}
               </div>
             </div>
@@ -1295,7 +1270,43 @@ function TrainingTab({ groups, students, attendance, showPast, setShowPast, grou
             ) : <div className="tag">Keine Schüler in dieser Gruppe.</div>)}
           </div>
         );
-      })}
+  };
+
+  if (viewMode === "month") {
+    return (
+      <div>
+        <div className="disp" style={{ fontSize: 18, marginBottom: 12 }}>Trainingserfassung</div>
+        {viewToggle}
+        {monthNav}
+        <MonthOverview
+          groups={groups} students={students} attendance={attendance} year={year} monthIdx={monthIdx}
+          renderSession={renderSession}
+        />
+      </div>
+    );
+  }
+
+  const group = groups.find((g) => g.id === groupId) || groups[0];
+  const groupStudents = students.filter((s) => (s.group_ids || []).includes(group.id));
+  const dates = sessionDates(group, year, monthIdx);
+
+  return (
+    <div>
+      <div className="disp" style={{ fontSize: 18, marginBottom: 12 }}>Trainingserfassung</div>
+      {viewToggle}
+      <select value={group.id} onChange={(e) => setGroupId(e.target.value)} style={{ marginBottom: 8 }}>
+        <GroupOptions groups={groups} />
+      </select>
+      <label className="row" style={{ cursor: "pointer", marginBottom: 12 }}>
+        <span className="tag" style={{ fontSize: 12, textTransform: "none", letterSpacing: 0 }}>Vergangene Saisons anzeigen (Korrekturen)</span>
+        <input type="checkbox" style={{ width: "auto" }} checked={!!showPast} onChange={(e) => setShowPast(e.target.checked)} />
+      </label>
+      {monthNav}
+      <div className="tag" style={{ marginBottom: 12 }}>
+        {group.one_off_date ? `Einmaliges Training, ${dateLabel(group.one_off_date)}` : `${WEEKDAYS[group.weekday]}, ${group.time} Uhr`} · {group.duration} Min (Standard) · {groupStudents.length} Schüler
+      </div>
+      {dates.length === 0 && <div className="empty">{group.one_off_date ? "Der Termin liegt nicht in diesem Monat — zum passenden Monat navigieren." : "Kein passender Wochentag in diesem Monat."}</div>}
+      {dates.map((d) => renderSession(group, isoDate(d), false))}
       <div className="tag" style={{ marginTop: 12 }}>Anwesenheit dient nur der Dokumentation und wirkt sich nicht auf die Rechnung aus. Ein verschobenes Datum wird für die Rechnung (inkl. Ferienprüfung) am neuen Termin gezählt.</div>
     </div>
   );
