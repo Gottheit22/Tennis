@@ -82,7 +82,28 @@ const BAVARIAN_HOLIDAYS = [
   ["2027-03-22", "2027-04-02"], // Osterferien 2027
   ["2027-05-18", "2027-05-28"], // Pfingstferien 2027
   ["2027-08-02", "2027-09-13"], // Sommerferien 2027
+  ["2027-11-02", "2027-11-05"], // Herbstferien 2027
+  ["2027-12-24", "2028-01-07"], // Weihnachtsferien 2027/2028
+  ["2028-02-28", "2028-03-03"], // Faschingsferien 2028
+  ["2028-04-10", "2028-04-21"], // Osterferien 2028
+  ["2028-06-06", "2028-06-16"], // Pfingstferien 2028
+  ["2028-07-31", "2028-09-11"], // Sommerferien 2028
+  ["2028-10-30", "2028-11-03"], // Herbstferien 2028
+  ["2028-12-23", "2029-01-05"], // Weihnachtsferien 2028/2029
+  ["2029-02-12", "2029-02-16"], // Faschingsferien 2029
+  ["2029-03-26", "2029-04-06"], // Osterferien 2029
+  ["2029-05-22", "2029-06-01"], // Pfingstferien 2029
+  ["2029-07-30", "2029-09-10"], // Sommerferien 2029
+  ["2029-10-29", "2029-11-02"], // Herbstferien 2029
+  ["2029-12-24", "2030-01-04"], // Weihnachtsferien 2029/2030
+  ["2030-03-04", "2030-03-08"], // Faschingsferien 2030
+  ["2030-04-15", "2030-04-26"], // Osterferien 2030
+  ["2030-06-11", "2030-06-21"], // Pfingstferien 2030
+  ["2030-07-29", "2030-09-09"], // Sommerferien 2030
 ];
+// Bis zu diesem Datum sind die Ferientermine hinterlegt (Quelle: Bayerisches Kultusministerium,
+// Ferienordnung 2024/25–2029/30). Danach muss die Liste oben ergänzt werden.
+const HOLIDAYS_COVERED_UNTIL = "2030-09-09";
 function isBavarianHoliday(dateIso) {
   return BAVARIAN_HOLIDAYS.some(([start, end]) => dateIso >= start && dateIso <= end);
 }
@@ -410,6 +431,10 @@ function Dashboard({ session, profile, allProfiles }) {
     if (!group) return;
     const groupStudents = students.filter((s) => (s.group_ids || []).includes(groupId));
     const originalGroupSize = groupStudents.length;
+
+    if (`${toYear}-${String(toMonthIdx + 1).padStart(2, "0")}-01` > HOLIDAYS_COVERED_UNTIL) {
+      alert("Achtung: Für diesen Zeitraum sind keine Schulferien hinterlegt. Die Ferienregelung wird nicht angewendet – bitte die Ferientermine im Code ergänzen.");
+    }
 
     // Alle Monate im gewählten Zeitraum (inklusive) durchlaufen.
     const monthList = [];
