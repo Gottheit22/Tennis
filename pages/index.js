@@ -1133,6 +1133,7 @@ function TrainingTab({ groups, students, attendance, showPast, setShowPast, grou
   const [addingGuestDate, setAddingGuestDate] = useState(null);
   const [guestStudentId, setGuestStudentId] = useState("");
   const [viewMode, setViewMode] = useState("group"); // "group" | "month"
+  const [fromMonth, setFromMonth] = useState(false); // aus der Monatsübersicht hierher gesprungen
 
   if (groups.length === 0) return <div className="empty">Lege zuerst eine Gruppe an (Tab „Gruppen").</div>;
 
@@ -1152,7 +1153,7 @@ function TrainingTab({ groups, students, attendance, showPast, setShowPast, grou
 
   const viewToggle = (
     <div className="gap2" style={{ marginBottom: 12 }}>
-      <button className={`pill ${viewMode === "group" ? "on" : ""}`} onClick={() => setViewMode("group")}>Nach Gruppe</button>
+      <button className={`pill ${viewMode === "group" ? "on" : ""}`} onClick={() => { setFromMonth(false); setViewMode("group"); }}>Nach Gruppe</button>
       <button className={`pill ${viewMode === "month" ? "on" : ""}`} onClick={() => setViewMode("month")}>Ganzer Monat</button>
     </div>
   );
@@ -1165,7 +1166,7 @@ function TrainingTab({ groups, students, attendance, showPast, setShowPast, grou
         {monthNav}
         <MonthOverview
           groups={groups} students={students} attendance={attendance} year={year} monthIdx={monthIdx}
-          onSelectGroup={(gid) => { setGroupId(gid); setViewMode("group"); }}
+          onSelectGroup={(gid) => { setGroupId(gid); setFromMonth(true); setViewMode("group"); }}
         />
       </div>
     );
@@ -1179,6 +1180,9 @@ function TrainingTab({ groups, students, attendance, showPast, setShowPast, grou
     <div>
       <div className="disp" style={{ fontSize: 18, marginBottom: 12 }}>Trainingserfassung</div>
       {viewToggle}
+      {fromMonth && (
+        <button className="pill" style={{ marginBottom: 12 }} onClick={() => { setFromMonth(false); setViewMode("month"); }}>← Zurück zur Monatsübersicht</button>
+      )}
       <select value={group.id} onChange={(e) => setGroupId(e.target.value)} style={{ marginBottom: 8 }}>
         <GroupOptions groups={groups} />
       </select>
